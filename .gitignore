@@ -1,0 +1,34 @@
+# --- Proprietary binaries & decompiled sources: NEVER commit ---
+*.apk
+*.xapk
+*.apks
+*.aab
+decompiled/
+*:Zone.Identifier
+
+# --- Gradle ---
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+local.properties
+
+# --- Android Studio / IntelliJ ---
+.idea/
+*.iml
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+*.hprof
+
+# --- Kotlin ---
+.kotlin/
+
+# --- Signing ---
+*.jks
+*.keystore
+keystore.properties
+
+# --- OS ---
+.DS_Store
+Thumbs.db
