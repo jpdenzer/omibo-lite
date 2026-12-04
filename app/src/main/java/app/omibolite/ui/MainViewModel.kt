@@ -45,6 +45,8 @@ data class SelectedMedia(
     val preview: Bitmap,
     val durationMs: Long = 0,
     val frameCount: Int = 1,
+    /** Raw GIF file, kept for the animated preview and the conversion. */
+    val gifBytes: ByteArray? = null,
 ) {
     val isVideo: Boolean get() = kind == MediaKind.Video
 }
@@ -181,6 +183,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             if (gif.info.frameCount > 1) {
                                 SelectedMedia(
                                     uri, MediaKind.Gif, gif.preview, gif.info.durationMs, gif.info.frameCount,
+                                    gifBytes = gif.bytes,
                                 )
                             } else {
                                 // A single-frame GIF is just a picture.
@@ -246,7 +249,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         MediaKind.Gif -> {
                             val out = File(ctx.cacheDir, "out.avi")
-                            GifTranscoder.transcode(ctx, media.uri, st.crop, out) { p ->
+                            GifTranscoder.transcode(ctx, media.uri, st.crop, out, media.gifBytes) { p ->
                                 progress("Converting GIF…", p)
                             }
                             // The pin plays GIFs as video, exactly like the reference app sends them.

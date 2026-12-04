@@ -33,6 +33,7 @@ import app.omibolite.ui.MediaKind
 import app.omibolite.ui.UiState
 import app.omibolite.ui.components.CircularCropper
 import app.omibolite.ui.components.LogPanel
+import app.omibolite.ui.components.rememberAnimatedGif
 
 @Composable
 fun ScanScreen(
@@ -116,7 +117,13 @@ fun CropScreen(
     ) {
         Text("Frame it", style = MaterialTheme.typography.headlineSmall)
         Text("Pinch to zoom, drag to move. The circle is what the pin shows.", style = MaterialTheme.typography.bodySmall)
-        CircularCropper(media.preview, state.crop, vm::updateCrop)
+        val gifBytes = media.gifBytes
+        val shown = if (media.kind == MediaKind.Gif && gifBytes != null) {
+            rememberAnimatedGif(gifBytes, media.preview).value
+        } else {
+            media.preview
+        }
+        CircularCropper(shown, state.crop, vm::updateCrop)
 
         if (media.isVideo) {
             val maxStart = (media.durationMs - 1_000).coerceAtLeast(0)
@@ -136,10 +143,6 @@ fun CropScreen(
             Text(
                 "Animated GIF · ${media.frameCount} frames · ${"%.1f".format(media.durationMs / 1000f)} s" +
                     if (media.durationMs > PinDisplay.GIF_MAX_MS) " · sends the first ${sent / 1000} s" else "",
-            )
-            Text(
-                "Preview shows the first frame; the same framing is applied to every frame.",
-                style = MaterialTheme.typography.bodySmall,
             )
         }
         Spacer(Modifier.weight(1f))

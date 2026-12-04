@@ -14,8 +14,8 @@ android {
         applicationId = "app.omibolite"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.1.3"
     }
 
     // Release signing is optional. Maintainers keep the key OUTSIDE the repo and point

@@ -17,7 +17,7 @@ object GifTranscoder {
 
     private const val MAX_GIF_BYTES = 40 * 1024 * 1024
 
-    data class Probe(val info: GifDecoder.Info, val preview: Bitmap)
+    data class Probe(val info: GifDecoder.Info, val preview: Bitmap, val bytes: ByteArray)
 
     fun readBytes(context: Context, uri: Uri): ByteArray {
         val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
@@ -35,11 +35,12 @@ object GifTranscoder {
     }
 
     fun probe(context: Context, uri: Uri): Probe {
-        val decoder = GifDecoder(readBytes(context, uri))
+        val bytes = readBytes(context, uri)
+        val decoder = GifDecoder(bytes)
         val info = decoder.info()
         val first = decoder.frames().firstOrNull() ?: error("GIF has no frames")
         val preview = Bitmap.createBitmap(first.pixels, decoder.width, decoder.height, Bitmap.Config.ARGB_8888)
-        return Probe(info, preview)
+        return Probe(info, preview, bytes)
     }
 
     suspend fun transcode(
@@ -47,9 +48,10 @@ object GifTranscoder {
         uri: Uri,
         crop: CropSpec,
         outFile: File,
+        bytes: ByteArray? = null,
         onProgress: (Float) -> Unit = {},
     ): File {
-        val decoder = GifDecoder(readBytes(context, uri))
+        val decoder = GifDecoder(bytes ?: readBytes(context, uri))
         val info = decoder.info()
         val timeline = FrameTimeline(info.durationMs.coerceIn(1, PinDisplay.GIF_MAX_MS))
 

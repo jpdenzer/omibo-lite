@@ -44,7 +44,9 @@ fun CircularCropper(
         modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .pointerInput(bitmap) {
+            // Keyed on size, not on the bitmap, so an animated preview swapping
+            // frames doesn't restart a pinch or drag that's in progress.
+            .pointerInput(w, h) {
                 detectTransformGestures { _, pan, zoom, _ ->
                     val c = currentCrop.value
                     val viewport = size.width.toFloat()
