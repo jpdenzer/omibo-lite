@@ -3,6 +3,7 @@ package app.omibolite.ui
 import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
+import app.omibolite.DebugLog
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.omibolite.ble.OmiboScanner
@@ -85,6 +86,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 withTimeoutOrNull(10_000) {
                     scanner.scan().collect { pin ->
+                        if (_state.value.pins.none { it.address == pin.address }) {
+                            DebugLog.d("Found pin: ${pin.name} (${pin.address}, ${pin.rssi} dBm)")
+                        }
                         _state.update { s ->
                             val others = s.pins.filterNot { it.address == pin.address }
                             s.copy(pins = (others + pin).sortedByDescending { it.rssi })
@@ -112,9 +116,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 s.open()
                 session = s
                 val fw = s.firmwareVersion()
+                DebugLog.d("Firmware (A004): ${fw ?: "unreadable"}")
                 _state.update { it.copy(connection = Connection.Connected(pin.name, fw), screen = Screen.Pick) }
                 watchDisconnect(s)
             } catch (e: Exception) {
+                DebugLog.d("Connect failed: ${e.javaClass.simpleName}: ${e.message}")
                 s.close()
                 _state.update {
                     it.copy(connection = Connection.Disconnected, message = "Connection failed: ${e.message}")
@@ -218,6 +224,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         MediaNaming.imageName() to ImageProcessor.processStill(ctx, media.uri, st.crop)
                     }
                 }
+                DebugLog.d("Media ready: $name, ${bytes.size} bytes")
                 val result = s.upload(
                     fileName = name,
                     data = bytes,
@@ -238,6 +245,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(transfer = TransferState("Cancelled", done = true)) }
                 throw e
             } catch (e: Exception) {
+                DebugLog.d("Transfer error: ${e.javaClass.simpleName}: ${e.message}")
                 _state.update { it.copy(transfer = TransferState("Failed: ${e.message}", done = true)) }
             }
         }
@@ -251,6 +259,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(transfer = TransferState(label, p)) }
 
     private fun finish(result: UploadResult) {
+        DebugLog.d("Result: $result")
         val (ok, label) = when (result) {
             UploadResult.Success -> true to "Sent! It should now play on your pin."
             UploadResult.CancelledByDevice -> false to "Cancelled on the pin"

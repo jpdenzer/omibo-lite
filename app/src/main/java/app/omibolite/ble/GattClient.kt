@@ -11,6 +11,7 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.os.Build
+import app.omibolite.DebugLog
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +51,7 @@ class GattClient(private val context: Context, private val device: BluetoothDevi
 
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+            DebugLog.d("GATT state=$newState status=$status")
             if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
                 _connected.value = true
                 connectWaiter?.complete(Unit)
@@ -116,6 +118,23 @@ class GattClient(private val context: Context, private val device: BluetoothDevi
                 pending = null
             }
         }
+
+    val address: String get() = device.address
+
+    /** Human-readable table of services and characteristics, for the debug log. */
+    fun dumpServices(): List<String> = gatt?.services.orEmpty().flatMap { s ->
+        listOf("Service ${s.uuid}") + s.characteristics.map { c ->
+            val p = c.properties
+            val flags = listOfNotNull(
+                "R".takeIf { p and BluetoothGattCharacteristic.PROPERTY_READ != 0 },
+                "W".takeIf { p and BluetoothGattCharacteristic.PROPERTY_WRITE != 0 },
+                "WnR".takeIf { p and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0 },
+                "N".takeIf { p and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0 },
+                "I".takeIf { p and BluetoothGattCharacteristic.PROPERTY_INDICATE != 0 },
+            ).joinToString("/")
+            "  ${c.uuid.toString().substring(4, 8).uppercase()} [$flags]"
+        }
+    }
 
     suspend fun connect(timeoutMs: Long = 10_000) {
         val waiter = CompletableDeferred<Unit>()

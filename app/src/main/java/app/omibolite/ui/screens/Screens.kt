@@ -30,6 +30,7 @@ import app.omibolite.ui.Connection
 import app.omibolite.ui.MainViewModel
 import app.omibolite.ui.UiState
 import app.omibolite.ui.components.CircularCropper
+import app.omibolite.ui.components.LogPanel
 
 @Composable
 fun ScanScreen(
@@ -57,7 +58,7 @@ fun ScanScreen(
         if (!state.scanning && state.pins.isEmpty() && connecting == null) {
             Text("No pins found yet.", style = MaterialTheme.typography.bodySmall)
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.pins, key = { it.address }) { pin ->
                 Card(
                     Modifier.fillMaxWidth().clickable(enabled = connecting == null) { onConnect(pin) },
@@ -69,6 +70,7 @@ fun ScanScreen(
                 }
             }
         }
+        LogPanel()
     }
 }
 
@@ -95,6 +97,7 @@ fun PickScreen(
             style = MaterialTheme.typography.bodySmall,
         )
         Spacer(Modifier.weight(1f))
+        LogPanel()
         OutlinedButton(onClick = onDisconnect, modifier = Modifier.fillMaxWidth()) { Text("Disconnect") }
     }
 }
@@ -161,5 +164,6 @@ fun TransferScreen(
         } else {
             OutlinedButton(onClick = onCancel) { Text("Cancel") }
         }
+        LogPanel(initiallyExpanded = true)
     }
 }
