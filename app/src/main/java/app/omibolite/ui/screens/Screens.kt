@@ -18,7 +18,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
+import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.omibolite.ble.ScannedPin
 import app.omibolite.ui.Connection
+import app.omibolite.media.ClipRange
 import app.omibolite.media.PinDisplay
 import app.omibolite.ui.MainViewModel
 import app.omibolite.ui.MediaKind
@@ -126,15 +127,20 @@ fun CropScreen(
         CircularCropper(shown, state.crop, vm::updateCrop)
 
         if (media.isVideo) {
-            val maxStart = (media.durationMs - 1_000).coerceAtLeast(0)
-            val clip = minOf(MainViewModel.MAX_VIDEO_MS, media.durationMs - state.videoStartMs)
-            Text("Start at ${"%.1f".format(state.videoStartMs / 1000f)} s · sends ${"%.1f".format(clip / 1000f)} s")
-            if (maxStart > 0) {
-                Slider(
-                    value = state.videoStartMs.toFloat(),
-                    onValueChange = { vm.setVideoStart(it.toLong()) },
+            val clip = state.clip
+            fun sec(ms: Long) = "%.1f".format(ms / 1000f)
+            Text("Clip ${sec(clip.startMs)} s – ${sec(clip.endMs)} s · sends ${sec(clip.lengthMs)} s")
+            if (media.durationMs > ClipRange.MIN_MS) {
+                RangeSlider(
+                    value = clip.startMs.toFloat()..clip.endMs.toFloat(),
+                    onValueChange = { r -> vm.setClip(r.start.toLong(), r.endInclusive.toLong()) },
                     onValueChangeFinished = vm::refreshVideoPreview,
-                    valueRange = 0f..maxStart.toFloat(),
+                    valueRange = 0f..media.durationMs.toFloat(),
+                )
+                Text(
+                    "Drag either end to choose up to ${MainViewModel.MAX_VIDEO_MS / 1000} s. " +
+                        "The preview shows the frame at the handle you moved.",
+                    style = MaterialTheme.typography.bodySmall,
                 )
             }
         }

@@ -11,6 +11,7 @@ import app.omibolite.ble.OmiboSession
 import app.omibolite.ble.ScannedPin
 import app.omibolite.ble.UploadResult
 import app.omibolite.ble.UploadStage
+import app.omibolite.media.ClipRange
 import app.omibolite.media.CropSpec
 import app.omibolite.media.GifTranscoder
 import app.omibolite.media.ImageProcessor
@@ -65,7 +66,7 @@ data class UiState(
     val connection: Connection = Connection.Disconnected,
     val media: SelectedMedia? = null,
     val crop: CropSpec = CropSpec(),
-    val videoStartMs: Long = 0,
+    val clip: ClipRange = ClipRange(0, 0),
     val transfer: TransferState = TransferState(),
     val message: String? = null,
 )
@@ -194,7 +195,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 _state.update {
-                    it.copy(media = media, crop = CropSpec(), videoStartMs = 0, screen = Screen.Crop)
+                    it.copy(
+                        media = media,
+                        crop = CropSpec(),
+                        clip = ClipRange.initial(media.durationMs),
+                        screen = Screen.Crop,
+                    )
                 }
             } catch (e: Exception) {
                 _state.update { it.copy(message = "Could not open media: ${e.message}") }
@@ -204,11 +210,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateCrop(crop: CropSpec) = _state.update { it.copy(crop = crop) }
 
-    fun setVideoStart(ms: Long) = _state.update { it.copy(videoStartMs = ms) }
+    private var lastMovedHandle = ClipRange.Handle.Start
 
+    fun setClip(startMs: Long, endMs: Long) {
+        val media = _state.value.media ?: return
+        _state.update {
+            val (next, moved) = it.clip.adjust(startMs, endMs, media.durationMs)
+            if (moved != null) lastMovedHandle = moved
+            it.copy(clip = next)
+        }
+    }
+
+    /** Shows the frame at whichever handle was released last. */
     fun refreshVideoPreview() {
         val media = _state.value.media ?: return
-        val ms = _state.value.videoStartMs
+        val clip = _state.value.clip
+        val ms = when (lastMovedHandle) {
+            ClipRange.Handle.Start -> clip.startMs
+            // A frame a little before the end, which is always decodable.
+            ClipRange.Handle.End -> (clip.endMs - 40).coerceAtLeast(clip.startMs)
+        }
         viewModelScope.launch {
             val preview = runCatching {
                 withContext(Dispatchers.IO) { VideoTranscoder.probe(ctx, media.uri, ms).preview }
@@ -242,7 +263,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     when (media.kind) {
                         MediaKind.Video -> {
                             val out = File(ctx.cacheDir, "out.avi")
-                            VideoTranscoder.transcode(ctx, media.uri, st.crop, st.videoStartMs, out) { p ->
+                            DebugLog.d("Video clip ${st.clip.startMs}–${st.clip.endMs} ms")
+                            VideoTranscoder.transcode(
+                                ctx, media.uri, st.crop, st.clip.startMs, st.clip.lengthMs, out,
+                            ) { p ->
                                 progress("Transcoding video…", p)
                             }
                             MediaNaming.videoName() to out.readBytes().also { out.delete() }

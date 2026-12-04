@@ -39,6 +39,7 @@ object VideoTranscoder {
         uri: Uri,
         crop: CropSpec,
         startMs: Long,
+        lengthMs: Long,
         outFile: File,
         onProgress: (Float) -> Unit = {},
     ): File {
@@ -46,7 +47,7 @@ object VideoTranscoder {
         try {
             mmr.setDataSource(context, uri)
             val duration = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-            val clipMs = (duration - startMs).coerceIn(0, PinDisplay.VIDEO_MAX_MS)
+            val clipMs = minOf(lengthMs, duration - startMs).coerceIn(0, PinDisplay.VIDEO_MAX_MS)
             require(clipMs > 0) { "Selected start is past the end of the video" }
             val frames = ceil(clipMs * PinDisplay.VIDEO_FPS / 1000.0).toInt().coerceAtLeast(1)
             val frameUs = 1_000_000L / PinDisplay.VIDEO_FPS
