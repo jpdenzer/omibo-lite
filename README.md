@@ -1,5 +1,18 @@
 # omibo-lite
 
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/pin-showing-photo.jpg" alt="Omibo pin displaying a photo sent from omibo-lite" width="240"></td>
+    <td align="center" width="33%"><img src="docs/images/pin-pairing-screen.jpg" alt="Omibo pin waiting for a Bluetooth connection, advertising as YWYB_PJ_1B88" width="240"></td>
+    <td align="center" width="33%"><img src="docs/images/pin-back-label.jpg" alt="Back of the Omibo pin showing model B-1.8YC-01 and FCC ID 2BUJX-B-18YC-01" width="240"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>A photo sent with omibo-lite</sub></td>
+    <td align="center"><sub>Pin waiting for a connection (<code>YWYB_PJ_…</code>)</sub></td>
+    <td align="center"><sub>Model B-1.8YC-01: check the label on the back</sub></td>
+  </tr>
+</table>
+
 A lightweight, open-source Android companion app for the **Omibo Smart Video Pin**
 (model **B-1.8YC-01**: 1.8" round display, Bluetooth 5.0, USB-C).
 
