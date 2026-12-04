@@ -21,8 +21,6 @@ data class VideoInfo(val durationMs: Long, val preview: Bitmap)
  */
 object VideoTranscoder {
 
-    private const val TARGET_FRAME_BYTES = PinDisplay.VIDEO_BITRATE_BPS / 8 / PinDisplay.VIDEO_FPS
-
     fun probe(context: Context, uri: Uri, atMs: Long = 0): VideoInfo {
         val mmr = MediaMetadataRetriever()
         try {
@@ -60,7 +58,7 @@ object VideoTranscoder {
             val decW = (srcW * decodeScale).roundToInt().coerceAtLeast(1)
             val decH = (srcH * decodeScale).roundToInt().coerceAtLeast(1)
 
-            var quality = 85
+            val rate = JpegRateControl()
             var reuse: Bitmap? = null
             AviMjpegWriter(outFile, PinDisplay.SIZE, PinDisplay.SIZE, PinDisplay.VIDEO_FPS).use { avi ->
                 for (i in 0 until frames) {
@@ -70,13 +68,9 @@ object VideoTranscoder {
                     val out = ImageProcessor.render(frame, crop, reuse = reuse)
                     if (frame !== out) frame.recycle()
                     reuse = out
-                    val jpeg = ImageProcessor.encodeJpeg(out, quality)
+                    val jpeg = ImageProcessor.encodeJpeg(out, rate.current)
                     avi.addFrame(jpeg)
-                    quality = when {
-                        jpeg.size > TARGET_FRAME_BYTES * 1.2 -> (quality - 5).coerceAtLeast(40)
-                        jpeg.size < TARGET_FRAME_BYTES * 0.8 -> (quality + 3).coerceAtMost(95)
-                        else -> quality
-                    }
+                    rate.update(jpeg.size)
                     onProgress((i + 1).toFloat() / frames)
                 }
                 check(avi.frameCount > 0) { "No frames could be decoded" }

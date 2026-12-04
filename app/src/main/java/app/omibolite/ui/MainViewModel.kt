@@ -12,6 +12,7 @@ import app.omibolite.ble.ScannedPin
 import app.omibolite.ble.UploadResult
 import app.omibolite.ble.UploadStage
 import app.omibolite.media.CropSpec
+import app.omibolite.media.GifTranscoder
 import app.omibolite.media.ImageProcessor
 import app.omibolite.media.MediaNaming
 import app.omibolite.media.PinDisplay
@@ -36,12 +37,17 @@ sealed interface Connection {
     data class Connected(val name: String, val firmware: String?) : Connection
 }
 
+enum class MediaKind { Photo, Video, Gif }
+
 data class SelectedMedia(
     val uri: Uri,
-    val isVideo: Boolean,
+    val kind: MediaKind,
     val preview: Bitmap,
     val durationMs: Long = 0,
-)
+    val frameCount: Int = 1,
+) {
+    val isVideo: Boolean get() = kind == MediaKind.Video
+}
 
 data class TransferState(
     val label: String = "",
@@ -161,11 +167,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val type = ctx.contentResolver.getType(uri).orEmpty()
                 val media = withContext(Dispatchers.IO) {
-                    if (type.startsWith("video/")) {
-                        val info = VideoTranscoder.probe(ctx, uri)
-                        SelectedMedia(uri, true, info.preview, info.durationMs)
-                    } else {
-                        SelectedMedia(uri, false, ImageProcessor.load(ctx, uri, maxSide = 1280))
+                    when {
+                        type.startsWith("video/") -> {
+                            val info = VideoTranscoder.probe(ctx, uri)
+                            SelectedMedia(uri, MediaKind.Video, info.preview, info.durationMs)
+                        }
+                        type == "image/gif" -> {
+                            val gif = GifTranscoder.probe(ctx, uri)
+                            DebugLog.d(
+                                "GIF ${gif.info.width}x${gif.info.height}, ${gif.info.frameCount} frames, " +
+                                    "${gif.info.durationMs} ms"
+                            )
+                            if (gif.info.frameCount > 1) {
+                                SelectedMedia(
+                                    uri, MediaKind.Gif, gif.preview, gif.info.durationMs, gif.info.frameCount,
+                                )
+                            } else {
+                                // A single-frame GIF is just a picture.
+                                SelectedMedia(uri, MediaKind.Photo, gif.preview)
+                            }
+                        }
+                        else -> SelectedMedia(uri, MediaKind.Photo, ImageProcessor.load(ctx, uri, maxSide = 1280))
                     }
                 }
                 _state.update {
@@ -214,14 +236,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         transferJob = viewModelScope.launch {
             try {
                 val (name, bytes) = withContext(Dispatchers.Default) {
-                    if (media.isVideo) {
-                        val out = File(ctx.cacheDir, "out.avi")
-                        VideoTranscoder.transcode(ctx, media.uri, st.crop, st.videoStartMs, out) { p ->
-                            progress("Transcoding video…", p)
+                    when (media.kind) {
+                        MediaKind.Video -> {
+                            val out = File(ctx.cacheDir, "out.avi")
+                            VideoTranscoder.transcode(ctx, media.uri, st.crop, st.videoStartMs, out) { p ->
+                                progress("Transcoding video…", p)
+                            }
+                            MediaNaming.videoName() to out.readBytes().also { out.delete() }
                         }
-                        MediaNaming.videoName() to out.readBytes().also { out.delete() }
-                    } else {
-                        MediaNaming.imageName() to ImageProcessor.processStill(ctx, media.uri, st.crop)
+                        MediaKind.Gif -> {
+                            val out = File(ctx.cacheDir, "out.avi")
+                            GifTranscoder.transcode(ctx, media.uri, st.crop, out) { p ->
+                                progress("Converting GIF…", p)
+                            }
+                            // The pin plays GIFs as video, exactly like the reference app sends them.
+                            MediaNaming.videoName() to out.readBytes().also { out.delete() }
+                        }
+                        MediaKind.Photo ->
+                            MediaNaming.imageName() to ImageProcessor.processStill(ctx, media.uri, st.crop)
                     }
                 }
                 DebugLog.d("Media ready: $name, ${bytes.size} bytes")

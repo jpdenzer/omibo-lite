@@ -18,7 +18,7 @@ A lightweight, open-source Android companion app for the **Omibo Smart Video Pin
 
 The official app needs an account, a cloud connection and a long list of
 permissions just to put a photo on a badge. omibo-lite does one thing: it
-sends your photos and short videos to the pin.
+sends your photos, short videos and animated GIFs to the pin.
 
 - **No** accounts, ads, trackers, analytics or cloud services
 - **No** `INTERNET` permission at all
@@ -53,7 +53,7 @@ Check it with `apksigner verify --print-certs omibo-lite-v*.apk`.
 ## How it works
 
 1. **Scan & connect.** Finds pins advertising as `YWYB_PJ…` over BLE.
-2. **Pick** a photo or video with the system Photo Picker.
+2. **Pick** a photo, video or animated GIF with the system Photo Picker.
 3. **Frame it.** Pinch and drag inside a circular preview that matches the
    round display.
 4. **Send.** The media is converted to the pin's native format and streamed
@@ -63,6 +63,7 @@ Check it with `apksigner verify --print-certs omibo-lite-v*.apk`.
 |---|---|
 | Photo | 360×360 JPEG |
 | Video | 360×360 Motion-JPEG AVI, 25 fps, ~3 Mbit/s, no audio, up to 10 s |
+| Animated GIF | converted to the same AVI format, up to 60 s |
 
 The full protocol is documented in [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
 
@@ -71,7 +72,8 @@ The full protocol is documented in [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
 ```
 app/src/main/java/app/omibolite/
 ├── ble/     GATT client, scanner, Omibo protocol framing and upload session
-├── media/   crop math, JPEG still pipeline, AVI/MJPEG writer, video transcoder
+├── media/   crop math, JPEG still pipeline, AVI/MJPEG writer, video and GIF transcoders,
+│            a small pure-Kotlin GIF decoder
 ├── ui/      Jetpack Compose (Material 3) screens and ViewModel
 └── usb/     placeholder (the official app has no USB transfer path)
 ```
@@ -83,7 +85,7 @@ Requirements: JDK 17 and the Android SDK (platform 35).
 ```bash
 echo "sdk.dir=$ANDROID_HOME" > local.properties   # if not already set
 ./gradlew assembleDebug        # → app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest    # JVM unit tests for protocol, AVI writer and crop math
+./gradlew testDebugUnitTest    # JVM unit tests: protocol, AVI writer, crop math, GIF decoder
 ```
 
 Install with `adb install app/build/outputs/apk/debug/app-debug.apk`. Debug builds
@@ -110,7 +112,6 @@ Not yet tested:
 
 Known limitations:
 
-- Animated GIFs are sent as a still image (first frame).
 - Firmware updates are intentionally not supported.
 
 **Reporting a problem:** please open an issue with your phone model, Android

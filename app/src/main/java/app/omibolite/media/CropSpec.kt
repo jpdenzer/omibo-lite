@@ -8,6 +8,8 @@ object PinDisplay {
     const val VIDEO_FPS = 25
     const val VIDEO_BITRATE_BPS = 3_078_000
     const val VIDEO_MAX_MS = 10_000L
+    /** The reference app allows longer clips for GIFs than for videos. */
+    const val GIF_MAX_MS = 60_000L
 }
 
 data class PixelRect(val left: Int, val top: Int, val side: Int)

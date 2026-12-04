@@ -27,7 +27,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.omibolite.ble.ScannedPin
 import app.omibolite.ui.Connection
+import app.omibolite.media.PinDisplay
 import app.omibolite.ui.MainViewModel
+import app.omibolite.ui.MediaKind
 import app.omibolite.ui.UiState
 import app.omibolite.ui.components.CircularCropper
 import app.omibolite.ui.components.LogPanel
@@ -91,9 +93,9 @@ fun PickScreen(
             c.firmware?.let { Text("Firmware: $it", style = MaterialTheme.typography.bodySmall) }
         }
         Spacer(Modifier.height(24.dp))
-        Button(onClick = onPick, modifier = Modifier.fillMaxWidth()) { Text("Choose photo or video") }
+        Button(onClick = onPick, modifier = Modifier.fillMaxWidth()) { Text("Choose photo, video or GIF") }
         Text(
-            "Videos are trimmed to 10 seconds. Everything is processed on this phone; nothing is uploaded anywhere.",
+            "Photos, videos and animated GIFs. Videos are trimmed to 10 seconds, GIFs to 60. Everything is processed on this phone; nothing is uploaded anywhere.",
             style = MaterialTheme.typography.bodySmall,
         )
         Spacer(Modifier.weight(1f))
@@ -128,6 +130,17 @@ fun CropScreen(
                     valueRange = 0f..maxStart.toFloat(),
                 )
             }
+        }
+        if (media.kind == MediaKind.Gif) {
+            val sent = minOf(media.durationMs, PinDisplay.GIF_MAX_MS)
+            Text(
+                "Animated GIF · ${media.frameCount} frames · ${"%.1f".format(media.durationMs / 1000f)} s" +
+                    if (media.durationMs > PinDisplay.GIF_MAX_MS) " · sends the first ${sent / 1000} s" else "",
+            )
+            Text(
+                "Preview shows the first frame; the same framing is applied to every frame.",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
