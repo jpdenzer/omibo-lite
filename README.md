@@ -26,6 +26,30 @@ sends your photos and short videos to the pin.
   Android Photo Picker, so no storage permission is needed.
 - All cropping and transcoding happens on the phone
 
+## Install
+
+1. On your Android phone (Android 8.0 or newer), open the
+   [**latest release**](https://github.com/jpdenzer/omibo-lite/releases/latest)
+   and download `omibo-lite-v*.apk`.
+2. Open the downloaded file. Android will ask you to allow installs from
+   your browser or file manager: allow it, then tap **Install**.
+3. Google Play Protect may warn about an unknown app. Choose **Install
+   anyway**; that's expected for apps from outside the Play Store.
+4. Open **Omibo Lite**, turn on your pin, tap **Scan** and allow
+   **Nearby devices**.
+
+> If the official Omibo app is connected to your pin, close it first. The
+> pin accepts only one connection at a time.
+
+**Verifying the download (optional):** release APKs are signed with this
+certificate:
+
+```
+SHA-256: 5B:0E:E6:16:3B:3C:62:FB:A7:AF:99:1D:1F:CD:0A:36:A6:84:A9:7B:C4:C6:6B:35:83:45:D5:BF:DB:79:BD:F6
+```
+
+Check it with `apksigner verify --print-certs omibo-lite-v*.apk`.
+
 ## How it works
 
 1. **Scan & connect.** Finds pins advertising as `YWYB_PJ…` over BLE.
@@ -62,7 +86,12 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties   # if not already set
 ./gradlew testDebugUnitTest    # JVM unit tests for protocol, AVI writer and crop math
 ```
 
-Install with `adb install app/build/outputs/apk/debug/app-debug.apk`.
+Install with `adb install app/build/outputs/apk/debug/app-debug.apk`. Debug builds
+use the package name `app.omibolite.debug`, so they can sit alongside a release install.
+
+`./gradlew assembleRelease` makes an unsigned release APK unless a signing
+properties file is available (see `app/build.gradle.kts`). The release key is
+never stored in this repository.
 
 - Min SDK 26 (Android 8.0)
 - Target SDK 35 (Android 15)
@@ -70,18 +99,23 @@ Install with `adb install app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Status
 
-**Early / untested on hardware.** The protocol was worked out by static
-analysis of the official app. The app builds and its unit tests pass, but
-transfers have not yet been checked against a real pin.
+**Working on real hardware.** Photo and video upload have been verified on a
+Pixel 8 Pro (Android 17) with a B-1.8YC-01 pin.
 
-Known open questions (see `docs/PROTOCOL.md`):
+Not yet tested:
 
-- Does the pin's firmware accept a minimal AVI 1.0 file, or does it need
-  FFmpeg's exact layout?
-- Animated GIFs are treated as still images (first frame) for now.
+- Android 8–11, which use a different (location-based) Bluetooth permission flow
+- Other pin firmware versions
+- Phones with less reliable Bluetooth stacks
+
+Known limitations:
+
+- Animated GIFs are sent as a still image (first frame).
 - Firmware updates are intentionally not supported.
 
-Bug reports with logs from a real pin are very welcome.
+**Reporting a problem:** please open an issue with your phone model, Android
+version, and the app's debug log (**Show debug log → Copy** in the app).
+Reports that it works on your phone are welcome too.
 
 ## Legal
 

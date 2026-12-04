@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -16,8 +18,30 @@ android {
         versionName = "0.1.0"
     }
 
+    // Release signing is optional. Maintainers keep the key OUTSIDE the repo and point
+    // to it with -PomiboSigningProps=/path/to.properties or the default location below.
+    // Without it, `assembleRelease` produces an unsigned APK.
+    val signingPropsFile = file(
+        (findProperty("omiboSigningProps") as String?)
+            ?: "${System.getProperty("user.home")}/.android-release/omibo-lite.properties"
+    )
+    val releaseSigning = if (signingPropsFile.isFile) {
+        val props = Properties().apply { signingPropsFile.inputStream().use { load(it) } }
+        signingConfigs.create("release") {
+            storeFile = file(props.getProperty("storeFile"))
+            storePassword = props.getProperty("storePassword")
+            keyAlias = props.getProperty("keyAlias")
+            keyPassword = props.getProperty("keyPassword")
+        }
+    } else null
+
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
+            signingConfig = releaseSigning
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
