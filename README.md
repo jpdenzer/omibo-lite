@@ -62,7 +62,7 @@ Check it with `apksigner verify --print-certs omibo-lite-v*.apk`.
 | Media | Sent as |
 |---|---|
 | Photo | 360×360 JPEG |
-| Video | 360×360 Motion-JPEG AVI, 25 fps, ~3 Mbit/s, no audio, up to 10 s |
+| Video | 360×360 Motion-JPEG AVI, 25 fps, ~3 Mbit/s, no audio; pick any clip of up to 10 s |
 | Animated GIF | converted to the same AVI format, up to 60 s |
 
 The full protocol is documented in [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
