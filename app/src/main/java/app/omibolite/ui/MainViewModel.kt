@@ -3,9 +3,10 @@ package app.omibolite.ui
 import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
-import app.omibolite.DebugLog
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.omibolite.BuildConfig
+import app.omibolite.DebugLog
 import app.omibolite.ble.OmiboScanner
 import app.omibolite.ble.OmiboSession
 import app.omibolite.ble.ScannedPin
@@ -17,6 +18,8 @@ import app.omibolite.media.GifTranscoder
 import app.omibolite.media.ImageProcessor
 import app.omibolite.media.MediaNaming
 import app.omibolite.media.PinDisplay
+import app.omibolite.media.QrCode
+import app.omibolite.media.QrImage
 import app.omibolite.media.VideoTranscoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,7 +33,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
-enum class Screen { Scan, Pick, Crop, Transfer }
+enum class Screen { Scan, Pick, Crop, Qr, Transfer }
 
 sealed interface Connection {
     data object Disconnected : Connection
@@ -67,6 +70,12 @@ data class UiState(
     val media: SelectedMedia? = null,
     val crop: CropSpec = CropSpec(),
     val clip: ClipRange = ClipRange(0, 0),
+    /** Text typed on the QR screen; kept so "Back" after sending can edit it. */
+    val qrText: String = "",
+    /** Optional short name shown under the QR code. */
+    val qrCaption: String = "",
+    /** Where "Back" goes once a transfer has finished. */
+    val transferFrom: Screen = Screen.Pick,
     val transfer: TransferState = TransferState(),
     val message: String? = null,
 )
@@ -83,6 +92,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     val isBluetoothOn: Boolean get() = scanner.isBluetoothOn
+
+    init {
+        DebugLog.d("omibo-lite ${BuildConfig.VERSION_NAME}, Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MODEL}")
+    }
 
     fun dismissMessage() = _state.update { it.copy(message = null) }
 
@@ -241,48 +254,80 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun back() = _state.update {
         when (it.screen) {
             Screen.Crop -> it.copy(screen = Screen.Pick, media = null)
-            Screen.Transfer -> if (it.transfer.done) it.copy(screen = Screen.Pick, media = null) else it
+            Screen.Qr -> it.copy(screen = Screen.Pick)
+            Screen.Transfer -> when {
+                !it.transfer.done -> it
+                it.transferFrom == Screen.Qr -> it.copy(screen = Screen.Qr)
+                else -> it.copy(screen = Screen.Pick, media = null)
+            }
             else -> it
+        }
+    }
+
+    // ---- QR code --------------------------------------------------------------
+
+    fun openQr() = _state.update { it.copy(screen = Screen.Qr) }
+
+    fun setQrText(text: String) = _state.update { it.copy(qrText = text.take(QrCode.MAX_CHARS + 50)) }
+
+    fun setQrCaption(text: String) =
+        _state.update { it.copy(qrCaption = text.replace('\n', ' ').take(QrCode.MAX_CAPTION_CHARS)) }
+
+    fun sendQr() {
+        val st = _state.value
+        val caption = st.qrCaption.trim()
+        val qr = QrCode.render(st.qrText, withCaption = caption.isNotEmpty()) as? QrCode.Result.Ok ?: return
+        DebugLog.d("QR: \"${qr.text}\" (${qr.modules} modules, ${qr.modulePx} px each), caption: \"$caption\"")
+        startTransfer(from = Screen.Qr) {
+            val bmp = QrImage.bitmap(qr, caption)
+            // Maximum quality: hard black/white edges are where JPEG artefacts show most.
+            MediaNaming.imageName() to ImageProcessor.encodeJpeg(bmp, 100).also { bmp.recycle() }
         }
     }
 
     // ---- Transfer -------------------------------------------------------------
 
     fun send() {
+        val st = _state.value
+        val media = st.media ?: return
+        startTransfer(from = Screen.Pick) {
+            when (media.kind) {
+                MediaKind.Video -> {
+                    val out = File(ctx.cacheDir, "out.avi")
+                    DebugLog.d("Video clip ${st.clip.startMs}–${st.clip.endMs} ms")
+                    VideoTranscoder.transcode(
+                        ctx, media.uri, st.crop, st.clip.startMs, st.clip.lengthMs, out,
+                    ) { p ->
+                        progress("Transcoding video…", p)
+                    }
+                    MediaNaming.videoName() to out.readBytes().also { out.delete() }
+                }
+                MediaKind.Gif -> {
+                    val out = File(ctx.cacheDir, "out.avi")
+                    GifTranscoder.transcode(ctx, media.uri, st.crop, out, media.gifBytes) { p ->
+                        progress("Converting GIF…", p)
+                    }
+                    // The pin plays GIFs as video, exactly like the reference app sends them.
+                    MediaNaming.videoName() to out.readBytes().also { out.delete() }
+                }
+                MediaKind.Photo ->
+                    MediaNaming.imageName() to ImageProcessor.processStill(ctx, media.uri, st.crop)
+            }
+        }
+    }
+
+    /** Runs [prepare] off the main thread to get (file name, bytes), then uploads it. */
+    private fun startTransfer(from: Screen, prepare: suspend () -> Pair<String, ByteArray>) {
         val s = session ?: run {
             _state.update { it.copy(message = "Not connected", screen = Screen.Scan) }
             return
         }
-        val st = _state.value
-        val media = st.media ?: return
-        _state.update { it.copy(screen = Screen.Transfer, transfer = TransferState("Preparing media…")) }
-
+        _state.update {
+            it.copy(screen = Screen.Transfer, transferFrom = from, transfer = TransferState("Preparing media…"))
+        }
         transferJob = viewModelScope.launch {
             try {
-                val (name, bytes) = withContext(Dispatchers.Default) {
-                    when (media.kind) {
-                        MediaKind.Video -> {
-                            val out = File(ctx.cacheDir, "out.avi")
-                            DebugLog.d("Video clip ${st.clip.startMs}–${st.clip.endMs} ms")
-                            VideoTranscoder.transcode(
-                                ctx, media.uri, st.crop, st.clip.startMs, st.clip.lengthMs, out,
-                            ) { p ->
-                                progress("Transcoding video…", p)
-                            }
-                            MediaNaming.videoName() to out.readBytes().also { out.delete() }
-                        }
-                        MediaKind.Gif -> {
-                            val out = File(ctx.cacheDir, "out.avi")
-                            GifTranscoder.transcode(ctx, media.uri, st.crop, out, media.gifBytes) { p ->
-                                progress("Converting GIF…", p)
-                            }
-                            // The pin plays GIFs as video, exactly like the reference app sends them.
-                            MediaNaming.videoName() to out.readBytes().also { out.delete() }
-                        }
-                        MediaKind.Photo ->
-                            MediaNaming.imageName() to ImageProcessor.processStill(ctx, media.uri, st.crop)
-                    }
-                }
+                val (name, bytes) = withContext(Dispatchers.Default) { prepare() }
                 DebugLog.d("Media ready: $name, ${bytes.size} bytes")
                 val result = s.upload(
                     fileName = name,

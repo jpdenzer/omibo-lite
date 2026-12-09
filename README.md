@@ -18,7 +18,7 @@ A lightweight, open-source Android companion app for the **Omibo Smart Video Pin
 
 The official app needs an account, a cloud connection and a long list of
 permissions just to put a photo on a badge. omibo-lite does one thing: it
-sends your photos, short videos and animated GIFs to the pin.
+sends your photos, short videos, animated GIFs and QR codes to the pin.
 
 - **No** accounts, ads, trackers, analytics or cloud services
 - **No** `INTERNET` permission at all
@@ -53,7 +53,8 @@ Check it with `apksigner verify --print-certs omibo-lite-v*.apk`.
 ## How it works
 
 1. **Scan & connect.** Finds pins advertising as `YWYB_PJ…` over BLE.
-2. **Pick** a photo, video or animated GIF with the system Photo Picker.
+2. **Pick** a photo, video or animated GIF with the system Photo Picker, or
+   **make a QR code** from a link, with an optional short caption under it.
 3. **Frame it.** Pinch and drag inside a circular preview that matches the
    round display.
 4. **Send.** The media is converted to the pin's native format and streamed
@@ -64,6 +65,7 @@ Check it with `apksigner verify --print-certs omibo-lite-v*.apk`.
 | Photo | 360×360 JPEG |
 | Video | 360×360 Motion-JPEG AVI, 25 fps, ~3 Mbit/s, no audio; pick any clip of up to 10 s |
 | Animated GIF | converted to the same AVI format, up to 60 s |
+| QR code | generated on the phone, sized to fit the round display, sent as a photo |
 
 The full protocol is documented in [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
 
@@ -73,7 +75,7 @@ The full protocol is documented in [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
 app/src/main/java/app/omibolite/
 ├── ble/     GATT client, scanner, Omibo protocol framing and upload session
 ├── media/   crop math, JPEG still pipeline, AVI/MJPEG writer, video and GIF transcoders,
-│            a small pure-Kotlin GIF decoder
+│            a small pure-Kotlin GIF decoder, QR code rendering (ZXing)
 ├── ui/      Jetpack Compose (Material 3) screens and ViewModel
 └── usb/     placeholder (the official app has no USB transfer path)
 ```
@@ -84,12 +86,14 @@ Requirements: JDK 17 and the Android SDK (platform 35).
 
 ```bash
 echo "sdk.dir=$ANDROID_HOME" > local.properties   # if not already set
-./gradlew assembleDebug        # → app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest    # JVM unit tests: protocol, AVI writer, crop math, GIF decoder
+./gradlew assembleDebug        # → app/build/outputs/apk/debug/omibo-lite-<version>-test.<date>.<time>.apk
+./gradlew testDebugUnitTest    # JVM unit tests: protocol, AVI writer, crop math, GIF decoder, QR codes
 ```
 
-Install with `adb install app/build/outputs/apk/debug/app-debug.apk`. Debug builds
-use the package name `app.omibolite.debug`, so they can sit alongside a release install.
+Install with `adb install app/build/outputs/apk/debug/omibo-lite-*-test.*.apk`.
+Debug builds appear as **Omibo Lite Test** and use the package name
+`app.omibolite.debug`, so they can sit alongside a release install. The version is
+shown under the app title.
 
 `./gradlew assembleRelease` makes an unsigned release APK unless a signing
 properties file is available (see `app/build.gradle.kts`). The release key is

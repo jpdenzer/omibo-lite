@@ -82,6 +82,7 @@ fun ScanScreen(
 fun PickScreen(
     state: UiState,
     onPick: () -> Unit,
+    onQr: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
     Column(
@@ -96,6 +97,7 @@ fun PickScreen(
         }
         Spacer(Modifier.height(24.dp))
         Button(onClick = onPick, modifier = Modifier.fillMaxWidth()) { Text("Choose photo, video or GIF") }
+        OutlinedButton(onClick = onQr, modifier = Modifier.fillMaxWidth()) { Text("Make a QR code") }
         Text(
             "Photos, videos and animated GIFs. Videos are trimmed to 10 seconds, GIFs to 60. Everything is processed on this phone; nothing is uploaded anywhere.",
             style = MaterialTheme.typography.bodySmall,

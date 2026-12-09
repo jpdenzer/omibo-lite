@@ -1,3 +1,5 @@
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Properties
 
 plugins {
@@ -14,8 +16,9 @@ android {
         applicationId = "app.omibolite"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.1.4"
+        // The version being worked towards. Test (debug) builds add a timestamp suffix.
+        versionCode = 6
+        versionName = "0.1.5"
     }
 
     // Release signing is optional. Maintainers keep the key OUTSIDE the repo and point
@@ -37,10 +40,14 @@ android {
 
     buildTypes {
         debug {
+            // Installs alongside the release, with its own label, and each build
+            // gets a unique, sortable version like 0.1.5-test.1209.1215 (MMdd.HHmm).
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
+            versionNameSuffix = "-test." + SimpleDateFormat("MMdd.HHmm").format(Date())
+            resValue("string", "app_name", "Omibo Lite Test")
         }
         release {
+            resValue("string", "app_name", "Omibo Lite")
             signingConfig = releaseSigning
             isMinifyEnabled = true
             isShrinkResources = true
@@ -57,11 +64,22 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     // Reproducible, tracker-free builds: no dependency metadata blob in the APK.
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
+    }
+}
+
+// Name APKs after their version, e.g. omibo-lite-0.1.5-test.1209.1215.apk / omibo-lite-0.1.5.apk.
+androidComponents {
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            val name = output.versionName.map { "omibo-lite-$it.apk" }
+            (output as? com.android.build.api.variant.impl.VariantOutputImpl)?.outputFileName?.set(name)
+        }
     }
 }
 
@@ -78,6 +96,8 @@ dependencies {
     implementation(libs.androidx.compose.material.icons)
     implementation(libs.androidx.exifinterface)
     implementation(libs.kotlinx.coroutines.android)
+    // QR encoding only (Apache-2.0, pure Java, no network access).
+    implementation(libs.zxing.core)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 

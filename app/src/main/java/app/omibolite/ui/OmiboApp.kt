@@ -25,8 +25,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.omibolite.BuildConfig
 import app.omibolite.ui.screens.CropScreen
 import app.omibolite.ui.screens.PickScreen
+import app.omibolite.ui.screens.QrScreen
 import app.omibolite.ui.screens.ScanScreen
 import app.omibolite.ui.screens.TransferScreen
 
@@ -75,12 +77,27 @@ fun OmiboApp(vm: MainViewModel = viewModel()) {
         }
     }
 
-    BackHandler(enabled = state.screen == Screen.Crop || (state.screen == Screen.Transfer && state.transfer.done)) {
+    BackHandler(
+        enabled = state.screen == Screen.Crop || state.screen == Screen.Qr ||
+            (state.screen == Screen.Transfer && state.transfer.done),
+    ) {
         vm.back()
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Omibo Lite") }) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    androidx.compose.foundation.layout.Column {
+                        Text("Omibo Lite")
+                        Text(
+                            "v${BuildConfig.VERSION_NAME}",
+                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         val m = Modifier.padding(padding)
@@ -92,9 +109,17 @@ fun OmiboApp(vm: MainViewModel = viewModel()) {
                     onPick = {
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                     },
+                    onQr = vm::openQr,
                     onDisconnect = vm::disconnect,
                 )
                 Screen.Crop -> CropScreen(state, vm)
+                Screen.Qr -> QrScreen(
+                    state,
+                    onTextChange = vm::setQrText,
+                    onCaptionChange = vm::setQrCaption,
+                    onSend = vm::sendQr,
+                    onBack = vm::back,
+                )
                 Screen.Transfer -> TransferScreen(state, onCancel = vm::cancelTransfer, onDone = vm::back)
             }
         }
